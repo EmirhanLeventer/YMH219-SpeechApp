@@ -88,6 +88,7 @@ partial class MainForm
         btnSpeak.TabIndex = 5;
         btnSpeak.Text = "Seslendir";
         btnSpeak.UseVisualStyleBackColor = true;
+        btnSpeak.Click += btnSpeak_Click;
         //
         // btnPause
         //
@@ -108,6 +109,7 @@ partial class MainForm
         btnStop.TabIndex = 7;
         btnStop.Text = "Durdur";
         btnStop.UseVisualStyleBackColor = true;
+        btnStop.Click += btnStop_Click;
         //
         // btnClearTts
         //
@@ -118,6 +120,7 @@ partial class MainForm
         btnClearTts.TabIndex = 8;
         btnClearTts.Text = "Temizle";
         btnClearTts.UseVisualStyleBackColor = true;
+        btnClearTts.Click += btnClearTts_Click;
         //
         // grpStt
         //
