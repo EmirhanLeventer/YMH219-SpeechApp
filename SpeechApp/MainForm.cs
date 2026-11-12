@@ -19,12 +19,14 @@ public partial class MainForm : Form
         // Alan tanımında "= new ..." yazılsaydı form daha oluşmadan çalışır ve bağlam null olurdu.
         _tts = new TextToSpeechService();
         _tts.StateChanged += UpdateStatus;
+        _tts.ErrorOccurred += ShowError;
 
         // Türkçe model programın yanındaki "model" klasöründe aranır.
         _stt = new SpeechToTextService(Path.Combine(AppContext.BaseDirectory, "model"));
         _stt.PartialTextChanged += Stt_PartialTextChanged;
         _stt.TextRecognized += Stt_TextRecognized;
         _stt.ListeningChanged += UpdateStatus;
+        _stt.ErrorOccurred += ShowError;
 
         FormClosed += (s, e) =>
         {
@@ -44,6 +46,14 @@ public partial class MainForm : Form
         foreach (var voice in _tts.Voices)
             cmbVoice.Items.Add(voice.DisplayName + " (" + voice.Language + ")");
 
+        if (cmbVoice.Items.Count == 0)
+        {
+            cmbVoice.Items.Add("(kurulu ses bulunamadı)");
+            cmbVoice.SelectedIndex = 0;
+            cmbVoice.Enabled = false;
+            return;
+        }
+
         // Başlangıçta sentezleyicinin varsayılan sesi seçilir
         int index = _tts.Voices.ToList().FindIndex(v => v.Id == _tts.Voice.Id);
         cmbVoice.SelectedIndex = index >= 0 ? index : 0;
@@ -51,7 +61,7 @@ public partial class MainForm : Form
 
     private void cmbVoice_SelectedIndexChanged(object? sender, EventArgs e)
     {
-        if (cmbVoice.SelectedIndex >= 0)
+        if (cmbVoice.Enabled && cmbVoice.SelectedIndex >= 0)
             _tts.Voice = _tts.Voices[cmbVoice.SelectedIndex];
     }
 
@@ -87,7 +97,14 @@ public partial class MainForm : Form
             return;
         }
 
-        await _tts.SpeakAsync(text);
+        try
+        {
+            await _tts.SpeakAsync(text);
+        }
+        catch (SpeechServiceException ex)
+        {
+            ShowError(ex.Message);
+        }
     }
 
     private void btnStop_Click(object? sender, EventArgs e)
@@ -105,8 +122,18 @@ public partial class MainForm : Form
     private void btnListen_Click(object? sender, EventArgs e)
     {
         Cursor = Cursors.WaitCursor;   // model ilk seferde birkaç saniyede yüklenir
-        _stt.Start();
-        Cursor = Cursors.Default;
+        try
+        {
+            _stt.Start();
+        }
+        catch (SpeechServiceException ex)
+        {
+            ShowError(ex.Message);
+        }
+        finally
+        {
+            Cursor = Cursors.Default;
+        }
     }
 
     private void btnStopListen_Click(object? sender, EventArgs e)
@@ -155,6 +182,11 @@ public partial class MainForm : Form
             ShowStatus("● SESLENDİRME DURAKLATILDI", Color.DarkOrange);
         else
             ShowStatus("● HAZIR", Color.DimGray);
+    }
+
+    private void ShowError(string text)
+    {
+        MessageBox.Show(text, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 
     /// <summary>Üstteki durum etiketini değiştirir.</summary>

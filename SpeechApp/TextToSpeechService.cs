@@ -41,21 +41,45 @@ public class TextToSpeechService : IDisposable
     /// <summary>Seslendirme başladığında, bittiğinde veya durdurulduğunda tetiklenir.</summary>
     public event Action? StateChanged;
 
+    /// <summary>Çalma sırasında bir hata olursa tetiklenir.</summary>
+    public event Action<string>? ErrorOccurred;
+
     public TextToSpeechService()
     {
         _uiContext = SynchronizationContext.Current;
         _player.MediaEnded += (s, e) => RunOnUi(() => SetState(SpeechState.Idle));
+
+        // Ses çalınamazsa (ör. hoparlör/ses kartı yok) durum boşa döner ve hata bildirilir.
+        _player.MediaFailed += (s, e) => RunOnUi(() =>
+        {
+            SetState(SpeechState.Idle);
+            ErrorOccurred?.Invoke("Ses çalınamadı: " + e.ErrorMessage);
+        });
     }
 
-    /// <summary>Metni sese çevirip çalmaya başlar. Önceki seslendirme varsa durdurulur.</summary>
+    /// <summary>
+    /// Metni sese çevirip çalmaya başlar. Önceki seslendirme varsa durdurulur.
+    /// Ses yoksa veya servis çalışmıyorsa SpeechServiceException fırlatır.
+    /// </summary>
     public async Task SpeakAsync(string text)
     {
         Stop();
 
-        // Metin önce bellekte bir ses akışına (stream) çevrilir, sonra MediaPlayer ile çalınır.
-        SpeechSynthesisStream stream = await _synthesizer.SynthesizeTextToStreamAsync(text);
-        _player.Source = MediaSource.CreateFromStream(stream, stream.ContentType);
-        _player.Play();
+        if (Voices.Count == 0)
+            throw new SpeechServiceException("Bilgisayarda kurulu bir seslendirme sesi bulunamadı.\n" +
+                                             "Ayarlar > Saat ve dil > Konuşma bölümünden ses ekleyebilirsiniz.");
+
+        try
+        {
+            // Metin önce bellekte bir ses akışına (stream) çevrilir, sonra MediaPlayer ile çalınır.
+            SpeechSynthesisStream stream = await _synthesizer.SynthesizeTextToStreamAsync(text);
+            _player.Source = MediaSource.CreateFromStream(stream, stream.ContentType);
+            _player.Play();
+        }
+        catch (Exception ex)
+        {
+            throw new SpeechServiceException("Seslendirme servisine erişilemedi: " + ex.Message, ex);
+        }
 
         SetState(SpeechState.Speaking);
     }

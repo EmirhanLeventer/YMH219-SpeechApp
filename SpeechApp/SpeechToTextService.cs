@@ -33,6 +33,9 @@ public class SpeechToTextService : IDisposable
     /// <summary>Dinleme başladığında veya durduğunda tetiklenir.</summary>
     public event Action? ListeningChanged;
 
+    /// <summary>Dinleme sırasında bir hata olursa (ör. mikrofon çıkarıldı) tetiklenir.</summary>
+    public event Action<string>? ErrorOccurred;
+
     public SpeechToTextService(string modelPath)
     {
         _modelPath = modelPath;
@@ -40,13 +43,20 @@ public class SpeechToTextService : IDisposable
         Vosk.Vosk.SetLogLevel(-1);   // Vosk'un konsola yazdığı teknik mesajları kapat
     }
 
+    /// <summary>
+    /// Dinlemeyi başlatır. Model veya mikrofon yoksa ya da açılamazsa
+    /// SpeechServiceException fırlatır (form yakalayıp kullanıcıya gösterir).
+    /// </summary>
     public void Start()
     {
         if (IsListening)
             return;
 
-        // Model ilk dinlemede bir kez yüklenir (birkaç saniye sürebilir).
-        _model ??= new Model(_modelPath);
+        LoadModel();
+
+        if (WaveInEvent.DeviceCount == 0)
+            throw new SpeechServiceException("Bilgisayarda bağlı bir mikrofon bulunamadı.");
+
         _recognizer = new VoskRecognizer(_model, SampleRate);
 
         _waveIn = new WaveInEvent();
@@ -54,10 +64,44 @@ public class SpeechToTextService : IDisposable
         _waveIn.BufferMilliseconds = 100;   // her 100 ms'de bir ses parçası gelir
         _waveIn.DataAvailable += WaveIn_DataAvailable;
         _waveIn.RecordingStopped += WaveIn_RecordingStopped;
-        _waveIn.StartRecording();
+
+        try
+        {
+            _waveIn.StartRecording();
+        }
+        catch (Exception ex)
+        {
+            // Mikrofon başka bir program tarafından kullanılıyor veya erişim engellenmiş olabilir.
+            _waveIn.Dispose();
+            _waveIn = null;
+            _recognizer.Dispose();
+            _recognizer = null;
+            throw new SpeechServiceException("Mikrofon açılamadı. Başka bir program kullanıyor olabilir " +
+                                             "veya Windows mikrofon izni kapalı olabilir.\n\n" + ex.Message, ex);
+        }
 
         IsListening = true;
         ListeningChanged?.Invoke();
+    }
+
+    /// <summary>Türkçe modeli ilk kullanımda bir kez yükler.</summary>
+    private void LoadModel()
+    {
+        if (_model != null)
+            return;
+
+        if (!Directory.Exists(_modelPath))
+            throw new SpeechServiceException("Türkçe konuşma tanıma modeli bulunamadı:\n" + _modelPath +
+                                             "\n\nModeli indirme adımları README dosyasında yazıyor.");
+
+        try
+        {
+            _model = new Model(_modelPath);
+        }
+        catch (Exception ex)
+        {
+            throw new SpeechServiceException("Konuşma tanıma modeli yüklenemedi. Model klasörü eksik veya bozuk olabilir.", ex);
+        }
     }
 
     /// <summary>Kaydı durdurur. Asıl temizlik RecordingStopped olayında yapılır.</summary>
@@ -110,6 +154,10 @@ public class SpeechToTextService : IDisposable
         IsListening = false;
         PartialTextChanged?.Invoke("");
         ListeningChanged?.Invoke();
+
+        // Kayıt kullanıcı istemeden durduysa (ör. mikrofon çıkarıldı) Exception dolu gelir.
+        if (e.Exception != null)
+            ErrorOccurred?.Invoke("Mikrofon kaydı beklenmedik şekilde durdu: " + e.Exception.Message);
     }
 
     /// <summary>Vosk sonuçları JSON gelir, ör: { "text" : "merhaba dünya" }. İstenen alanı okur.</summary>
