@@ -31,6 +31,11 @@ partial class MainForm
         lblStatus = new Label();
         grpTts = new GroupBox();
         txtSpeak = new TextBox();
+        lblVoice = new Label();
+        cmbVoice = new ComboBox();
+        lblRate = new Label();
+        trackRate = new TrackBar();
+        lblRateValue = new Label();
         btnSpeak = new Button();
         btnPause = new Button();
         btnStop = new Button();
@@ -42,6 +47,7 @@ partial class MainForm
         txtRecognized = new TextBox();
         btnClearStt = new Button();
         grpTts.SuspendLayout();
+        ((System.ComponentModel.ISupportInitialize)trackRate).BeginInit();
         grpStt.SuspendLayout();
         SuspendLayout();
         //
@@ -57,6 +63,11 @@ partial class MainForm
         //
         grpTts.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
         grpTts.Controls.Add(txtSpeak);
+        grpTts.Controls.Add(lblVoice);
+        grpTts.Controls.Add(cmbVoice);
+        grpTts.Controls.Add(lblRate);
+        grpTts.Controls.Add(trackRate);
+        grpTts.Controls.Add(lblRateValue);
         grpTts.Controls.Add(btnSpeak);
         grpTts.Controls.Add(btnPause);
         grpTts.Controls.Add(btnStop);
@@ -76,8 +87,56 @@ partial class MainForm
         txtSpeak.Multiline = true;
         txtSpeak.Name = "txtSpeak";
         txtSpeak.ScrollBars = ScrollBars.Vertical;
-        txtSpeak.Size = new Size(406, 368);
+        txtSpeak.Size = new Size(406, 316);
         txtSpeak.TabIndex = 0;
+        //
+        // lblVoice
+        //
+        lblVoice.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        lblVoice.AutoSize = true;
+        lblVoice.Location = new Point(12, 355);
+        lblVoice.Name = "lblVoice";
+        lblVoice.Text = "Ses:";
+        //
+        // cmbVoice
+        //
+        cmbVoice.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        cmbVoice.DropDownStyle = ComboBoxStyle.DropDownList;
+        cmbVoice.Location = new Point(56, 352);
+        cmbVoice.Name = "cmbVoice";
+        cmbVoice.Size = new Size(362, 23);
+        cmbVoice.TabIndex = 1;
+        cmbVoice.SelectedIndexChanged += cmbVoice_SelectedIndexChanged;
+        //
+        // lblRate
+        //
+        lblRate.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        lblRate.AutoSize = true;
+        lblRate.Location = new Point(12, 397);
+        lblRate.Name = "lblRate";
+        lblRate.Text = "Hız:";
+        //
+        // trackRate
+        //
+        trackRate.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        trackRate.LargeChange = 5;
+        trackRate.Location = new Point(50, 388);
+        trackRate.Maximum = 20;
+        trackRate.Minimum = 5;
+        trackRate.Name = "trackRate";
+        trackRate.Size = new Size(300, 45);
+        trackRate.TabIndex = 2;
+        trackRate.TickFrequency = 5;
+        trackRate.Value = 10;
+        trackRate.ValueChanged += trackRate_ValueChanged;
+        //
+        // lblRateValue
+        //
+        lblRateValue.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        lblRateValue.AutoSize = true;
+        lblRateValue.Location = new Point(356, 397);
+        lblRateValue.Name = "lblRateValue";
+        lblRateValue.Text = "1.0x";
         //
         // btnSpeak
         //
@@ -99,6 +158,7 @@ partial class MainForm
         btnPause.TabIndex = 6;
         btnPause.Text = "Duraklat";
         btnPause.UseVisualStyleBackColor = true;
+        btnPause.Click += btnPause_Click;
         //
         // btnStop
         //
@@ -199,6 +259,7 @@ partial class MainForm
         Name = "MainForm";
         StartPosition = FormStartPosition.CenterScreen;
         Text = "Konuşma Uygulaması (TTS / STT)";
+        ((System.ComponentModel.ISupportInitialize)trackRate).EndInit();
         grpTts.ResumeLayout(false);
         grpTts.PerformLayout();
         grpStt.ResumeLayout(false);
@@ -212,6 +273,11 @@ partial class MainForm
     private Label lblStatus;
     private GroupBox grpTts;
     private TextBox txtSpeak;
+    private Label lblVoice;
+    private ComboBox cmbVoice;
+    private Label lblRate;
+    private TrackBar trackRate;
+    private Label lblRateValue;
     private Button btnSpeak;
     private Button btnPause;
     private Button btnStop;

@@ -21,6 +21,23 @@ public class TextToSpeechService : IDisposable
 
     public SpeechState State { get; private set; } = SpeechState.Idle;
 
+    /// <summary>Bilgisayarda kurulu konuşma sesleri.</summary>
+    public IReadOnlyList<VoiceInformation> Voices => SpeechSynthesizer.AllVoices;
+
+    /// <summary>Seçili ses (ör. Microsoft Tolga - Türkçe).</summary>
+    public VoiceInformation Voice
+    {
+        get => _synthesizer.Voice;
+        set => _synthesizer.Voice = value;
+    }
+
+    /// <summary>Konuşma hızı: 1.0 normal, 0.5 yarı hız, 2.0 iki kat. Bir sonraki seslendirmede geçerli olur.</summary>
+    public double Rate
+    {
+        get => _synthesizer.Options.SpeakingRate;
+        set => _synthesizer.Options.SpeakingRate = value;
+    }
+
     /// <summary>Seslendirme başladığında, bittiğinde veya durdurulduğunda tetiklenir.</summary>
     public event Action? StateChanged;
 
@@ -40,6 +57,25 @@ public class TextToSpeechService : IDisposable
         _player.Source = MediaSource.CreateFromStream(stream, stream.ContentType);
         _player.Play();
 
+        SetState(SpeechState.Speaking);
+    }
+
+    public void Pause()
+    {
+        if (State != SpeechState.Speaking)
+            return;
+
+        _player.Pause();
+        SetState(SpeechState.Paused);
+    }
+
+    /// <summary>Duraklatılan seslendirmeye kaldığı yerden devam eder.</summary>
+    public void Resume()
+    {
+        if (State != SpeechState.Paused)
+            return;
+
+        _player.Play();
         SetState(SpeechState.Speaking);
     }
 
