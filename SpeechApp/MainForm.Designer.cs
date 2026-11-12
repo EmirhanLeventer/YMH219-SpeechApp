@@ -205,6 +205,7 @@ partial class MainForm
         btnListen.TabIndex = 0;
         btnListen.Text = "Dinlemeyi Başlat";
         btnListen.UseVisualStyleBackColor = true;
+        btnListen.Click += btnListen_Click;
         //
         // btnStopListen
         //
@@ -214,6 +215,7 @@ partial class MainForm
         btnStopListen.TabIndex = 1;
         btnStopListen.Text = "Dinlemeyi Durdur";
         btnStopListen.UseVisualStyleBackColor = true;
+        btnStopListen.Click += btnStopListen_Click;
         //
         // lblPartial
         //
@@ -246,6 +248,7 @@ partial class MainForm
         btnClearStt.TabIndex = 3;
         btnClearStt.Text = "Temizle";
         btnClearStt.UseVisualStyleBackColor = true;
+        btnClearStt.Click += btnClearStt_Click;
         //
         // MainForm
         //

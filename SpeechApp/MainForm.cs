@@ -8,6 +8,7 @@ namespace SpeechApp;
 public partial class MainForm : Form
 {
     private readonly TextToSpeechService _tts;
+    private readonly SpeechToTextService _stt;
 
     public MainForm()
     {
@@ -18,7 +19,18 @@ public partial class MainForm : Form
         // Alan tanımında "= new ..." yazılsaydı form daha oluşmadan çalışır ve bağlam null olurdu.
         _tts = new TextToSpeechService();
         _tts.StateChanged += UpdateStatus;
-        FormClosed += (s, e) => _tts.Dispose();
+
+        // Türkçe model programın yanındaki "model" klasöründe aranır.
+        _stt = new SpeechToTextService(Path.Combine(AppContext.BaseDirectory, "model"));
+        _stt.PartialTextChanged += Stt_PartialTextChanged;
+        _stt.TextRecognized += Stt_TextRecognized;
+        _stt.ListeningChanged += UpdateStatus;
+
+        FormClosed += (s, e) =>
+        {
+            _tts.Dispose();
+            _stt.Dispose();
+        };
 
         LoadVoices();
         UpdateRateLabel();
@@ -90,6 +102,37 @@ public partial class MainForm : Form
         txtSpeak.Focus();
     }
 
+    private void btnListen_Click(object? sender, EventArgs e)
+    {
+        Cursor = Cursors.WaitCursor;   // model ilk seferde birkaç saniyede yüklenir
+        _stt.Start();
+        Cursor = Cursors.Default;
+    }
+
+    private void btnStopListen_Click(object? sender, EventArgs e)
+    {
+        _stt.Stop();
+    }
+
+    private void btnClearStt_Click(object? sender, EventArgs e)
+    {
+        txtRecognized.Clear();
+    }
+
+    /// <summary>Konuşma sürerken anlaşılan kısım gri yazıyla gösterilir.</summary>
+    private void Stt_PartialTextChanged(string text)
+    {
+        lblPartial.Text = "Anlık: " + (text == "" ? "-" : text);
+    }
+
+    /// <summary>Kesinleşen cümle metin alanının sonuna eklenir.</summary>
+    private void Stt_TextRecognized(string text)
+    {
+        if (txtRecognized.TextLength > 0)
+            txtRecognized.AppendText(Environment.NewLine);
+        txtRecognized.AppendText(text);
+    }
+
     /// <summary>Durum etiketini ve butonları o anki işleme göre ayarlar.</summary>
     private void UpdateStatus()
     {
@@ -98,7 +141,15 @@ public partial class MainForm : Form
         btnStop.Enabled = _tts.State != SpeechState.Idle;
         btnPause.Text = _tts.State == SpeechState.Paused ? "Devam Et" : "Duraklat";
 
-        if (_tts.State == SpeechState.Speaking)
+        btnListen.Enabled = !_stt.IsListening;
+        btnStopListen.Enabled = _stt.IsListening;
+
+        // Dinleme ve seslendirme aynı anda olabilir; ikisi de etikette görünür.
+        if (_stt.IsListening && _tts.State == SpeechState.Speaking)
+            ShowStatus("● DİNLENİYOR (mikrofon açık) + SESLENDİRİLİYOR", Color.Firebrick);
+        else if (_stt.IsListening)
+            ShowStatus("● DİNLENİYOR (mikrofon açık)", Color.Firebrick);
+        else if (_tts.State == SpeechState.Speaking)
             ShowStatus("● SESLENDİRİLİYOR...", Color.ForestGreen);
         else if (_tts.State == SpeechState.Paused)
             ShowStatus("● SESLENDİRME DURAKLATILDI", Color.DarkOrange);
