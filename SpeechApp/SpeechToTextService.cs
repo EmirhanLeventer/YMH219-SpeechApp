@@ -1,0 +1,139 @@
+using System.Text.Json;
+using NAudio.Wave;
+using Vosk;
+
+namespace SpeechApp;
+
+/// <summary>
+/// Mikrofondan gelen konuşmayı yazıya çevirir (Speech-to-Text).
+/// Ses NAudio ile mikrofondan alınır, Vosk kütüphanesi ve Türkçe modeli ile yazıya çevrilir.
+/// İnternet gerektirmez. Form bilmez; sonuçları olaylarla bildirir.
+/// </summary>
+public class SpeechToTextService : IDisposable
+{
+    /// <summary>Vosk modelinin beklediği ses biçimi: saniyede 16000 örnek, 16 bit, tek kanal.</summary>
+    private const int SampleRate = 16000;
+
+    private readonly string _modelPath;
+    private Model? _model;
+    private VoskRecognizer? _recognizer;
+    private WaveInEvent? _waveIn;
+
+    // Mikrofon verisi arka plandaki bir iş parçacığında gelir; sonuçları arayüz iş parçacığına yollarız.
+    private readonly SynchronizationContext? _uiContext;
+
+    public bool IsListening { get; private set; }
+
+    /// <summary>Konuşma sürerken o ana kadar anlaşılan (henüz kesinleşmemiş) metin.</summary>
+    public event Action<string>? PartialTextChanged;
+
+    /// <summary>Bir cümle bitince (kısa bir sessizlikten sonra) kesinleşen metin.</summary>
+    public event Action<string>? TextRecognized;
+
+    /// <summary>Dinleme başladığında veya durduğunda tetiklenir.</summary>
+    public event Action? ListeningChanged;
+
+    public SpeechToTextService(string modelPath)
+    {
+        _modelPath = modelPath;
+        _uiContext = SynchronizationContext.Current;
+        Vosk.Vosk.SetLogLevel(-1);   // Vosk'un konsola yazdığı teknik mesajları kapat
+    }
+
+    public void Start()
+    {
+        if (IsListening)
+            return;
+
+        // Model ilk dinlemede bir kez yüklenir (birkaç saniye sürebilir).
+        _model ??= new Model(_modelPath);
+        _recognizer = new VoskRecognizer(_model, SampleRate);
+
+        _waveIn = new WaveInEvent();
+        _waveIn.WaveFormat = new WaveFormat(SampleRate, 16, 1);
+        _waveIn.BufferMilliseconds = 100;   // her 100 ms'de bir ses parçası gelir
+        _waveIn.DataAvailable += WaveIn_DataAvailable;
+        _waveIn.RecordingStopped += WaveIn_RecordingStopped;
+        _waveIn.StartRecording();
+
+        IsListening = true;
+        ListeningChanged?.Invoke();
+    }
+
+    /// <summary>Kaydı durdurur. Asıl temizlik RecordingStopped olayında yapılır.</summary>
+    public void Stop()
+    {
+        if (IsListening)
+            _waveIn?.StopRecording();
+    }
+
+    /// <summary>Mikrofondan her ses parçası geldiğinde çalışır (arka plan iş parçacığı).</summary>
+    private void WaveIn_DataAvailable(object? sender, WaveInEventArgs e)
+    {
+        if (_recognizer == null)
+            return;
+
+        // AcceptWaveform true dönerse bir cümle bitmiştir; false ise konuşma devam ediyordur.
+        if (_recognizer.AcceptWaveform(e.Buffer, e.BytesRecorded))
+        {
+            string text = ReadJson(_recognizer.Result(), "text");
+            if (text != "")
+                RunOnUi(() => TextRecognized?.Invoke(text));
+            RunOnUi(() => PartialTextChanged?.Invoke(""));
+        }
+        else
+        {
+            string partial = ReadJson(_recognizer.PartialResult(), "partial");
+            RunOnUi(() => PartialTextChanged?.Invoke(partial));
+        }
+    }
+
+    /// <summary>
+    /// Kayıt durduğunda çalışır (NAudio bunu arayüz iş parçacığında çağırır).
+    /// Son söylenen ama henüz kesinleşmemiş kısım da burada alınır.
+    /// </summary>
+    private void WaveIn_RecordingStopped(object? sender, StoppedEventArgs e)
+    {
+        if (_recognizer != null)
+        {
+            string text = ReadJson(_recognizer.FinalResult(), "text");
+            if (text != "")
+                TextRecognized?.Invoke(text);
+
+            _recognizer.Dispose();
+            _recognizer = null;
+        }
+
+        _waveIn?.Dispose();
+        _waveIn = null;
+
+        IsListening = false;
+        PartialTextChanged?.Invoke("");
+        ListeningChanged?.Invoke();
+    }
+
+    /// <summary>Vosk sonuçları JSON gelir, ör: { "text" : "merhaba dünya" }. İstenen alanı okur.</summary>
+    private static string ReadJson(string json, string field)
+    {
+        using JsonDocument doc = JsonDocument.Parse(json);
+        if (doc.RootElement.TryGetProperty(field, out JsonElement value))
+            return value.GetString() ?? "";
+        return "";
+    }
+
+    private void RunOnUi(Action action)
+    {
+        if (_uiContext != null)
+            _uiContext.Post(_ => action(), null);
+        else
+            action();
+    }
+
+    public void Dispose()
+    {
+        _waveIn?.StopRecording();
+        _waveIn?.Dispose();
+        _recognizer?.Dispose();
+        _model?.Dispose();
+    }
+}

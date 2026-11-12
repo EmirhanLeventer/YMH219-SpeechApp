@@ -7,12 +7,16 @@ namespace SpeechApp;
 /// </summary>
 public partial class MainForm : Form
 {
-    private readonly TextToSpeechService _tts = new TextToSpeechService();
+    private readonly TextToSpeechService _tts;
 
     public MainForm()
     {
         InitializeComponent();
 
+        // Servis burada (InitializeComponent'ten sonra) oluşturulur: o anda pencerenin
+        // SynchronizationContext'i hazırdır ve servis olayları arayüz iş parçacığına gönderebilir.
+        // Alan tanımında "= new ..." yazılsaydı form daha oluşmadan çalışır ve bağlam null olurdu.
+        _tts = new TextToSpeechService();
         _tts.StateChanged += UpdateStatus;
         FormClosed += (s, e) => _tts.Dispose();
 
