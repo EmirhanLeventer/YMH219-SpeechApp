@@ -144,6 +144,35 @@ public partial class MainForm : Form
     private void btnClearStt_Click(object? sender, EventArgs e)
     {
         txtRecognized.Clear();
+        lstResults.Items.Clear();
+    }
+
+    /// <summary>Tanınan metni ve sonuç listesini kullanıcının seçtiği .txt dosyasına kaydeder.</summary>
+    private void btnSaveStt_Click(object? sender, EventArgs e)
+    {
+        if (txtRecognized.Text.Trim() == "" && lstResults.Items.Count == 0)
+        {
+            MessageBox.Show("Kaydedilecek metin yok.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        using var dialog = new SaveFileDialog();
+        dialog.Filter = "Metin dosyası (*.txt)|*.txt";
+        dialog.FileName = $"konusma_{DateTime.Now:yyyyMMdd_HHmm}.txt";
+
+        if (dialog.ShowDialog() != DialogResult.OK)
+            return;
+
+        try
+        {
+            ResultFileWriter.Save(dialog.FileName, txtRecognized.Text, lstResults.Items.Cast<RecognitionResult>());
+            MessageBox.Show("Kaydedildi:\n" + dialog.FileName, "Kaydedildi",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        {
+            ShowError("Dosya kaydedilemedi: " + ex.Message);
+        }
     }
 
     /// <summary>Konuşma sürerken anlaşılan kısım gri yazıyla gösterilir.</summary>
@@ -152,12 +181,15 @@ public partial class MainForm : Form
         lblPartial.Text = "Anlık: " + (text == "" ? "-" : text);
     }
 
-    /// <summary>Kesinleşen cümle metin alanının sonuna eklenir.</summary>
+    /// <summary>Kesinleşen cümle metin alanının sonuna ve zaman damgasıyla sonuç listesine eklenir.</summary>
     private void Stt_TextRecognized(string text)
     {
         if (txtRecognized.TextLength > 0)
             txtRecognized.AppendText(Environment.NewLine);
         txtRecognized.AppendText(text);
+
+        lstResults.Items.Add(new RecognitionResult(text));
+        lstResults.TopIndex = lstResults.Items.Count - 1;   // en alta kaydır
     }
 
     /// <summary>Durum etiketini ve butonları o anki işleme göre ayarlar.</summary>

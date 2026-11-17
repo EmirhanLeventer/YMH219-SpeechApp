@@ -46,6 +46,9 @@ partial class MainForm
         lblPartial = new Label();
         txtRecognized = new TextBox();
         btnClearStt = new Button();
+        lblResults = new Label();
+        lstResults = new ListBox();
+        btnSaveStt = new Button();
         grpTts.SuspendLayout();
         ((System.ComponentModel.ISupportInitialize)trackRate).BeginInit();
         grpStt.SuspendLayout();
@@ -189,7 +192,10 @@ partial class MainForm
         grpStt.Controls.Add(btnStopListen);
         grpStt.Controls.Add(lblPartial);
         grpStt.Controls.Add(txtRecognized);
+        grpStt.Controls.Add(lblResults);
+        grpStt.Controls.Add(lstResults);
         grpStt.Controls.Add(btnClearStt);
+        grpStt.Controls.Add(btnSaveStt);
         grpStt.Location = new Point(456, 40);
         grpStt.Name = "grpStt";
         grpStt.Size = new Size(432, 508);
@@ -230,14 +236,42 @@ partial class MainForm
         //
         // txtRecognized
         //
-        txtRecognized.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        txtRecognized.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         txtRecognized.Font = new Font("Segoe UI", 10.5F);
         txtRecognized.Location = new Point(12, 84);
         txtRecognized.Multiline = true;
         txtRecognized.Name = "txtRecognized";
         txtRecognized.ScrollBars = ScrollBars.Vertical;
-        txtRecognized.Size = new Size(408, 376);
+        txtRecognized.Size = new Size(408, 200);
         txtRecognized.TabIndex = 2;
+        //
+        // lblResults
+        //
+        lblResults.AutoSize = true;
+        lblResults.Location = new Point(12, 294);
+        lblResults.Name = "lblResults";
+        lblResults.Text = "Sonuçlar (zaman damgalı):";
+        //
+        // lstResults
+        //
+        lstResults.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        lstResults.HorizontalScrollbar = true;
+        lstResults.IntegralHeight = false;
+        lstResults.Location = new Point(12, 314);
+        lstResults.Name = "lstResults";
+        lstResults.Size = new Size(408, 146);
+        lstResults.TabIndex = 4;
+        //
+        // btnSaveStt
+        //
+        btnSaveStt.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+        btnSaveStt.Location = new Point(118, 468);
+        btnSaveStt.Name = "btnSaveStt";
+        btnSaveStt.Size = new Size(130, 28);
+        btnSaveStt.TabIndex = 5;
+        btnSaveStt.Text = "Metni .txt Kaydet";
+        btnSaveStt.UseVisualStyleBackColor = true;
+        btnSaveStt.Click += btnSaveStt_Click;
         //
         // btnClearStt
         //
@@ -291,4 +325,7 @@ partial class MainForm
     private Label lblPartial;
     private TextBox txtRecognized;
     private Button btnClearStt;
+    private Label lblResults;
+    private ListBox lstResults;
+    private Button btnSaveStt;
 }
