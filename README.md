@@ -69,6 +69,9 @@ Visual Studio 2022 ile: `SpeechApp.sln` → **F5**. NuGet paketleri ilk derlemed
 **Konuşmayı yazıya çevirme: mikrofonla deneme, anlık metin ve zaman damgalı sonuçlar**
 ![Yazıya çevirme](screenshots/2_yaziya_cevirme.png)
 
+**Boşta (● HAZIR): dinleme bittikten sonra tanınan metin ve sonuçlar**
+![Hazır](screenshots/3_hazir.png)
+
 ## Proje Yapısı (Nesne Tabanlı Tasarım)
 
 | Dosya | Sorumluluk |
