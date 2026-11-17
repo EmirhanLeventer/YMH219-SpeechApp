@@ -19,6 +19,10 @@ public class SpeechToTextService : IDisposable
     private VoskRecognizer? _recognizer;
     private WaveInEvent? _waveIn;
 
+    // Mikrofon verisi arka plan iş parçacığında işlenirken tanıyıcı (recognizer) başka yerden
+    // kapatılmasın diye: tanıyıcıyı kullanan her yer bu kilidi alır (aynı anda tek kişi).
+    private readonly object _recognizerLock = new object();
+
     // Mikrofon verisi arka plandaki bir iş parçacığında gelir; sonuçları arayüz iş parçacığına yollarız.
     private readonly SynchronizationContext? _uiContext;
 
@@ -94,6 +98,13 @@ public class SpeechToTextService : IDisposable
             throw new SpeechServiceException("Türkçe konuşma tanıma modeli bulunamadı:\n" + _modelPath +
                                              "\n\nModeli indirme adımları README dosyasında yazıyor.");
 
+        // Klasör var ama içi boş/eksikse Vosk hata fırlatmaz, geçersiz bir model oluşturur ve
+        // sonraki adımda program çöker. Bu yüzden modelin ana dosyası (final.mdl) önceden aranır.
+        bool hasModelFile = Directory.EnumerateFiles(_modelPath, "final.mdl", SearchOption.AllDirectories).Any();
+        if (!hasModelFile)
+            throw new SpeechServiceException("Model klasörü eksik veya bozuk (final.mdl dosyası yok):\n" + _modelPath +
+                                             "\n\nModeli README dosyasındaki adımlarla yeniden indirin.");
+
         try
         {
             _model = new Model(_modelPath);
@@ -114,21 +125,24 @@ public class SpeechToTextService : IDisposable
     /// <summary>Mikrofondan her ses parçası geldiğinde çalışır (arka plan iş parçacığı).</summary>
     private void WaveIn_DataAvailable(object? sender, WaveInEventArgs e)
     {
-        if (_recognizer == null)
-            return;
+        lock (_recognizerLock)
+        {
+            if (_recognizer == null)
+                return;   // dinleme durdurulmuş veya pencere kapanmış
 
-        // AcceptWaveform true dönerse bir cümle bitmiştir; false ise konuşma devam ediyordur.
-        if (_recognizer.AcceptWaveform(e.Buffer, e.BytesRecorded))
-        {
-            string text = ReadJson(_recognizer.Result(), "text");
-            if (text != "")
-                RunOnUi(() => TextRecognized?.Invoke(text));
-            RunOnUi(() => PartialTextChanged?.Invoke(""));
-        }
-        else
-        {
-            string partial = ReadJson(_recognizer.PartialResult(), "partial");
-            RunOnUi(() => PartialTextChanged?.Invoke(partial));
+            // AcceptWaveform true dönerse bir cümle bitmiştir; false ise konuşma devam ediyordur.
+            if (_recognizer.AcceptWaveform(e.Buffer, e.BytesRecorded))
+            {
+                string text = ReadJson(_recognizer.Result(), "text");
+                if (text != "")
+                    RunOnUi(() => TextRecognized?.Invoke(text));
+                RunOnUi(() => PartialTextChanged?.Invoke(""));
+            }
+            else
+            {
+                string partial = ReadJson(_recognizer.PartialResult(), "partial");
+                RunOnUi(() => PartialTextChanged?.Invoke(partial));
+            }
         }
     }
 
@@ -138,14 +152,17 @@ public class SpeechToTextService : IDisposable
     /// </summary>
     private void WaveIn_RecordingStopped(object? sender, StoppedEventArgs e)
     {
-        if (_recognizer != null)
+        lock (_recognizerLock)
         {
-            string text = ReadJson(_recognizer.FinalResult(), "text");
-            if (text != "")
-                TextRecognized?.Invoke(text);
+            if (_recognizer != null)
+            {
+                string text = ReadJson(_recognizer.FinalResult(), "text");
+                if (text != "")
+                    TextRecognized?.Invoke(text);
 
-            _recognizer.Dispose();
-            _recognizer = null;
+                _recognizer.Dispose();
+                _recognizer = null;
+            }
         }
 
         _waveIn?.Dispose();
@@ -177,11 +194,29 @@ public class SpeechToTextService : IDisposable
             action();
     }
 
+    /// <summary>
+    /// Pencere kapanırken çağrılır. Dinleme sürüyorsa önce olay bağlantıları kesilir ki
+    /// kapandıktan sonra gelen son ses parçası veya "kayıt durdu" olayı silinmiş nesneleri kullanmasın.
+    /// </summary>
     public void Dispose()
     {
-        _waveIn?.StopRecording();
-        _waveIn?.Dispose();
-        _recognizer?.Dispose();
+        if (_waveIn != null)
+        {
+            _waveIn.DataAvailable -= WaveIn_DataAvailable;
+            _waveIn.RecordingStopped -= WaveIn_RecordingStopped;
+            _waveIn.StopRecording();
+            _waveIn.Dispose();
+            _waveIn = null;
+        }
+
+        lock (_recognizerLock)
+        {
+            _recognizer?.Dispose();
+            _recognizer = null;
+        }
+
         _model?.Dispose();
+        _model = null;
+        IsListening = false;
     }
 }
