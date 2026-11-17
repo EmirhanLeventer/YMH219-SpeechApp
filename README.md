@@ -66,7 +66,7 @@ Visual Studio 2022 ile: `SpeechApp.sln` → **F5**. NuGet paketleri ilk derlemed
 **Metni seslendirme**
 ![Seslendirme](screenshots/1_seslendirme.png)
 
-**Konuşmayı yazıya çevirme ve zaman damgalı sonuçlar**
+**Konuşmayı yazıya çevirme: mikrofonla deneme, anlık metin ve zaman damgalı sonuçlar**
 ![Yazıya çevirme](screenshots/2_yaziya_cevirme.png)
 
 ## Proje Yapısı (Nesne Tabanlı Tasarım)
